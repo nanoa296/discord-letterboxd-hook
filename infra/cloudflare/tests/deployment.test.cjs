@@ -23,7 +23,7 @@ test("Cloudflare deploys a bundled module with isolated KV, secret webhook, and 
     assert.equal(bindings.find(b => b.name === "STATE_KEY").text, "lastSeenId/{user}");
     const source = Buffer.from(worker.inputs.files["worker.mjs"].contentBase64, "base64").toString();
     assert.match(source, /scheduled/);
-    assert.doesNotMatch(source, /@aws-sdk|@azure\/storage|@google-cloud\/storage|require\(["']https/);
+    assert.doesNotMatch(source, /@aws-sdk|@google-cloud\/storage|require\(["']https/);
     assert.equal(cron.inputs.scriptName, worker.inputs.scriptName);
     assert.deepEqual(cron.inputs.schedules, [{ cron: "*/30 * * * *" }]);
   });

@@ -1,6 +1,0 @@
-node_modules
-bin
-obj
-local.settings.json
-**/*.ts
-**/*.map

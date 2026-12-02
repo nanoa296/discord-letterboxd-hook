@@ -1,12 +1,11 @@
 const { createHandler, parseUserList } = require("./core");
-// Node adapter for Lambda, Azure, GCP, and VPS deployments.
+// Node adapter for Lambda, GCP, and VPS deployments.
 const Parser = require("rss-parser");
 const https = require("https");
 const fs = require("fs/promises");
 const path = require("path");
 const { SSMClient, GetParameterCommand, PutParameterCommand } = require("@aws-sdk/client-ssm");
 
-let BlobServiceClient;
 let GcpStorage;
 
 const parser = new Parser({ timeout: 15000 });
@@ -21,9 +20,6 @@ const WEBHOOK = process.env.DISCORD_WEBHOOK_URL;
 const PARAM_NAME = process.env.PARAM_NAME || "/letterboxd/lastSeenId";
 const STATE_FILE = process.env.STATE_FILE;
 const STATE_BACKEND = (process.env.STATE_BACKEND || "auto").toLowerCase();
-const AZURE_CONN_STRING = process.env.AZURE_STORAGE_CONNECTION_STRING;
-const AZURE_CONTAINER = process.env.AZURE_STATE_CONTAINER || "letterboxd-state";
-const AZURE_BLOB = process.env.AZURE_STATE_BLOB || "lastSeenId";
 const GCP_BUCKET = process.env.GCP_STATE_BUCKET || process.env.GCS_STATE_BUCKET;
 const GCP_OBJECT = process.env.GCP_STATE_OBJECT || "lastSeenId";
 const useFileState = Boolean(STATE_FILE);
@@ -64,8 +60,6 @@ function resolveStateBackend() {
     aws: createSsmBackend,
     ssm: createSsmBackend,
     file: createFileBackend,
-    "azure-blob": createAzureBlobBackend,
-    azure: createAzureBlobBackend,
     "gcp-storage": createGcpStorageBackend,
     gcp: createGcpStorageBackend,
   };
@@ -77,7 +71,6 @@ function resolveStateBackend() {
   }
 
   if (useFileState) return createFileBackend();
-  if (AZURE_CONN_STRING) return createAzureBlobBackend();
   if (GCP_BUCKET) return createGcpStorageBackend();
   return createSsmBackend();
 }
@@ -158,59 +151,6 @@ function resolveParamName(user) {
   if (!MULTI_USER_MODE) return PARAM_NAME;
   const suffix = PARAM_NAME.endsWith("/") ? "" : "/";
   return `${PARAM_NAME}${suffix}${user.stateKey}`;
-}
-
-function ensureAzureClient() {
-  if (!AZURE_CONN_STRING)
-    throw new Error("AZURE_STORAGE_CONNECTION_STRING is required for azure blob state");
-  if (!BlobServiceClient) {
-    try {
-      BlobServiceClient = require("@azure/storage-blob").BlobServiceClient;
-    } catch (err) {
-      throw new Error("@azure/storage-blob dependency missing. Install it to use azure state backend.");
-    }
-  }
-  return BlobServiceClient.fromConnectionString(AZURE_CONN_STRING);
-}
-
-function createAzureBlobBackend() {
-  const client = () => ensureAzureClient();
-  return {
-    async read(user) {
-      const service = client();
-      const container = service.getContainerClient(AZURE_CONTAINER);
-      const blob = container.getBlobClient(resolveAzureBlobName(user));
-      try {
-        const exists = await blob.exists();
-        if (!exists) return null;
-        const buffer = await blob.downloadToBuffer();
-        const text = buffer.toString("utf8").trim();
-        return text || null;
-      } catch (err) {
-        if (err.statusCode === 404) return null;
-        throw err;
-      }
-    },
-    async write(user, value) {
-      if (!value) return;
-      const service = client();
-      const container = service.getContainerClient(AZURE_CONTAINER);
-      await container.createIfNotExists();
-      const blockBlob = container.getBlockBlobClient(resolveAzureBlobName(user));
-      await blockBlob.upload(value, Buffer.byteLength(value), {
-        blobHTTPHeaders: { blobContentType: "text/plain" },
-      });
-    },
-  };
-}
-
-function resolveAzureBlobName(user) {
-  if (!user) return AZURE_BLOB;
-  if (AZURE_BLOB.includes("{user}")) {
-    return AZURE_BLOB.replace(/\{user\}/g, user.username);
-  }
-  if (!MULTI_USER_MODE) return AZURE_BLOB;
-  return `${AZURE_BLOB}-${user.stateKey}`;
 }
 
 function ensureGcpClient() {

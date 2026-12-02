@@ -1,3 +1,0 @@
-name: discord-letterboxd-hook-azure
-runtime: nodejs
-main: pulumi-azure.ts

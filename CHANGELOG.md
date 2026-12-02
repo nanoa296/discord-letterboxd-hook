@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and 
 
 ## [Unreleased]
 
+### Removed
+- Removed the Azure Functions deployment and Azure Blob Storage checkpoint backend. If you still run the Azure stack, keep a checkout of the previous release to manage it, and export your checkpoints before switching targets.
+
 ## [1.2.0] - 2026-10-23
 ### Fixed
 - Dry runs and non-persisting forced replays no longer initialize missing checkpoints.

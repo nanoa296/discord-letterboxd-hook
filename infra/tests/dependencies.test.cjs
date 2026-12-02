@@ -6,11 +6,9 @@ const appRequire = createRequire(path.resolve(__dirname, '../../app/package.json
 
 test('updated cloud SDKs load through CommonJS on the supported Node runtime', () => {
   const { SSMClient } = appRequire('@aws-sdk/client-ssm');
-  const { BlobServiceClient } = appRequire('@azure/storage-blob');
   const { Storage } = appRequire('@google-cloud/storage');
   const ssm = new SSMClient({ region: 'us-east-1' });
   ssm.destroy();
-  assert.ok(new BlobServiceClient('https://example.invalid').getContainerClient('test'));
   assert.equal(new Storage({ projectId: 'test-project' }).bucket('test-bucket').name, 'test-bucket');
   for (const parent of ['gaxios', 'teeny-request']) {
     const parentRequire = createRequire(appRequire.resolve(parent));

@@ -11,27 +11,6 @@ function fixture(t) {
   return root;
 }
 
-test('packaged Azure timer resolves the shared handler and propagates failures', async t => {
-  const root = fixture(t);
-  fs.mkdirSync(path.join(root, 'TimerTrigger'));
-  fs.mkdirSync(path.join(root, 'app'));
-  fs.copyFileSync(path.resolve(__dirname, '../azure/functionapp/TimerTrigger/index.js'), path.join(root, 'TimerTrigger/index.js'));
-  fs.writeFileSync(path.join(root, 'app/handler.js'), `exports.handler = async event => {
-    if (event.source !== 'azure.timer') throw new Error('wrong source');
-    return 'posted 0';
-  };`);
-  const timer = require(path.join(root, 'TimerTrigger/index.js'));
-  const messages = [];
-  const log = (...values) => messages.push(values);
-  log.error = value => messages.push(value);
-  await timer({ log }, {});
-  assert.deepEqual(messages, [['[letterboxd]', 'posted 0']]);
-  require(path.join(root, 'app/handler.js')).handler = async () => { throw new Error('unavailable'); };
-  delete require.cache[require.resolve(path.join(root, 'TimerTrigger/index.js'))];
-  const failingTimer = require(path.join(root, 'TimerTrigger/index.js'));
-  await assert.rejects(failingTimer({ log }, {}), /unavailable/);
-});
-
 test('VPS runner finds repository and env file from an unrelated working directory', t => {
   const root = fixture(t);
   fs.mkdirSync(path.join(root, 'infra/vps/scripts'), { recursive: true });

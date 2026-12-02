@@ -9,7 +9,7 @@ Share your Letterboxd watchlog with your Discord server friends!
 ## Requirements
 - Node.js 22+
 - pnpm 10+
-- A target where the script can run on a schedule: VPS/cron, AWS Lambda, Azure Functions, Google Cloud Functions, or Cloudflare Workers
+- A target where the script can run on a schedule: VPS/cron, AWS Lambda, Google Cloud Functions, or Cloudflare Workers
 
 ## How It Works
 - Polls each listed Letterboxd diary RSS feed and treats only real film entries (`letterboxd.com/film/...`, ratings, or “Watched on …”) as diary posts.
@@ -31,10 +31,7 @@ Every option lives under `infra/`. The cloud providers each have their own Pulum
 | Linux VPS / cron | Simple `node` run plus a sample cron line for logging. | Local file (`STATE_FILE`). |
 | [Cloudflare Workers (Pulumi)](infra/cloudflare/README.md) | Cron Trigger invokes a bundled Worker every 30 minutes (UTC). | Workers KV. |
 | AWS Lambda (Pulumi) | EventBridge Scheduler triggers the handler with AWS-native auth. | AWS SSM Parameter Store. |
-| Azure Functions (Pulumi) | Timer triggered Function App on Linux Consumption (retires September 30, 2028). | Azure Blob Storage. |
 | Google Cloud Functions (Pulumi) | Cloud Scheduler → Cloud Functions v2 with OIDC auth. | Google Cloud Storage. |
-
-> **Azure lifecycle:** The current deployment uses Linux Consumption, which retires **September 30, 2028**. See the [Azure deployment notes](infra/azure/README.md) for details.
 
 > For Node.js cloud deployments, run `pnpm install --prod --frozen-lockfile` inside `app/` before packaging for any cloud target so your archive includes the current dependencies. Cloudflare bundles its own dependencies from `infra/cloudflare/`.
 
@@ -43,12 +40,11 @@ The handler auto-detects where to save the “last seen diary entry” marker:
 - Cloudflare: The Worker uses its bound **Workers KV** namespace; configure it through the [Cloudflare Pulumi project](infra/cloudflare/README.md).
 - AWS: Lambda defaults to **AWS SSM Parameter Store**.
 - VPS: Set `STATE_FILE` (used by the VPS helper) to keep the marker on disk.
-- Azure: Add `AZURE_STORAGE_CONNECTION_STRING` to use **Azure Blob Storage**.
 - GCP: Provide `GCP_STATE_BUCKET` (or `STATE_BACKEND=gcp-storage`) to keep state in **Google Cloud Storage**.
 
-If you wish to override the auto-detection, set `STATE_BACKEND` to `aws-ssm`, `file`, `azure-blob`, or `gcp-storage`.
+If you wish to override the auto-detection, set `STATE_BACKEND` to `aws-ssm`, `file`, or `gcp-storage`.
 
-Each username gets its own checkpoint automatically. Add `{user}` to `PARAM_NAME`, `AZURE_STATE_BLOB`, or `GCP_STATE_OBJECT` if you want to control how those per-user names look.
+Each username gets its own checkpoint automatically. Add `{user}` to `PARAM_NAME` or `GCP_STATE_OBJECT` if you want to control how those per-user names look.
 
 ## Environment Variables
 These apply to every deployment. Pulumi stacks map them to cloud config values, while the VPS helper consumes them directly.
@@ -66,8 +62,7 @@ These apply to every deployment. Pulumi stacks map them to cloud config values, 
 | --- | --- |
 | `PARAM_NAME` | Custom SSM parameter name (default `/letterboxd/lastSeenId`). |
 | `STATE_FILE` | Local file path for VPS runs (default `app/.lastSeen`). |
-| `STATE_BACKEND` | Force the state provider (`aws-ssm`, `file`, `azure-blob`, `gcp-storage`). |
-| `AZURE_STORAGE_CONNECTION_STRING`, `AZURE_STATE_CONTAINER`, `AZURE_STATE_BLOB` | Point at the Azure storage account and customize the container/blob names. |
+| `STATE_BACKEND` | Force the state provider (`aws-ssm`, `file`, `gcp-storage`). |
 | `GCP_STATE_BUCKET`, `GCP_STATE_OBJECT` | Choose the Cloud Storage bucket/object used for state. |
 | `MAX_POSTS` | Limit how many diary entries ship per invocation. |
 | `LOG_LEVEL` | `debug`, `info` (default), `warn`, or `error`. |
@@ -90,9 +85,9 @@ node -e 'require("./handler").handler({ forceMostRecent: true, maxPosts: 1 }).th
 
 Use pnpm when installing the shared app dependencies so the lockfile and security overrides are applied. The targeted `gaxios>uuid` and `teeny-request>uuid` overrides select the patched CommonJS-compatible UUID 11 release line used by the Google Storage SDK; remove them once upstream dependencies require a patched version. After changing dependencies, run `pnpm audit --prod` from `app/` and validate each deployment target before redeploying.
 
-To run the local deployment regression checks after installing `app/`, `infra/azure/`, and `infra/gcp/` dependencies:
+To run the local deployment regression checks after installing `app/`, `infra/cloudflare/`, and `infra/gcp/` dependencies:
 ```bash
-node --test infra/tests/*.test.cjs infra/azure/tests/deployment.test.cjs infra/gcp/tests/deployment.test.cjs
+node --test infra/tests/*.test.cjs infra/cloudflare/tests/*.test.cjs infra/gcp/tests/deployment.test.cjs
 ```
 These checks use mocks and temporary files; they do not post to Discord or create cloud resources.
 
