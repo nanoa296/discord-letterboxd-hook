@@ -1,6 +1,6 @@
 # AWS Deployment (Pulumi)
 
-Ship the shared Letterboxd handler as an AWS Lambda with its own IAM role, SSM parameter for state, and EventBridge schedule. Everything in this folder assumes the code lives in `../../app`.
+Ship the shared Letterboxd handler as an AWS Lambda on Node.js 24 with its own IAM role, SSM parameter for state, and EventBridge schedule. Everything in this folder assumes the code lives in `../../app`.
 
 ## Requirements
 - [Pulumi CLI](https://www.pulumi.com/docs/get-started/install/) installed and logged in.
